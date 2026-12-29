@@ -13,8 +13,9 @@
   };
   async function syncUser(user) {
     if(activeUser?.id===user?.id) return;
+    const previousUser=activeUser;
     activeUser=user||null; paint();
-    if(!user){ onProgress({},null); say("Signed out."); return; }
+    if(!user){ if(previousUser) onProgress({},null); say(previousUser?"Signed out.":"Not signed in — existing device progress remains available."); return; }
     say("Loading your cloud progress…");
     const {data,error}=await client.from("chapter_progress").select("chapter_id,completed").eq("user_id",user.id);
     if(error){say("Could not load cloud progress: "+error.message);onProgress({},user);return;}
