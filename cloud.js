@@ -42,6 +42,21 @@
     if(error) say("Saved on this device; cloud sync issue: "+error.message);
     else say("Synced to your account.");
   }
+
+  async function importThisDeviceProgress() {
+    if(!activeUser){say("Please sign in before importing.");return;}
+    let legacy={};
+    try { legacy=JSON.parse(localStorage.getItem(LEGACY_KEY)||"{}"); } catch { say("Could not read this device's saved progress. Nothing was changed."); return; }
+    const {data,error}=await client.from("chapter_progress").select("chapter_id,completed").eq("user_id",activeUser.id);
+    if(error){say("Could not check cloud progress: "+error.message);return;}
+    const merged={};
+    for(const row of data||[]) if(row.completed) merged[String(row.chapter_id)]=true;
+    for(const [id,value] of Object.entries(legacy)) if(value) merged[String(id)]=true;
+    localStorage.setItem(cacheKey(activeUser.id),JSON.stringify(merged));
+    onProgress(merged,activeUser);
+    await save(merged);
+    say("Import finished. Your device's completed chapters have been merged into your account.");
+  }
   async function init(options={}) {
     onProgress=options.onProgress||(()=>{}); onStatus=options.onStatus||(()=>{});
     client=window.supabase.createClient(URL,KEY);
@@ -65,6 +80,7 @@
       else if(!data.session) say("Account created. Check your email to confirm, then return here and sign in.");
       else say("Account created.");
     });
+    document.getElementById("importProgressBtn")?.addEventListener("click",importThisDeviceProgress);
     document.getElementById("signOutBtn")?.addEventListener("click",async()=>{
       say("Signing out…"); const {error}=await client.auth.signOut(); if(error) say(error.message);
     });
