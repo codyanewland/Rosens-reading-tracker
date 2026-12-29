@@ -44,18 +44,27 @@
   }
 
   async function importThisDeviceProgress() {
-    if(!activeUser){say("Please sign in before importing.");return;}
-    let legacy={};
-    try { legacy=JSON.parse(localStorage.getItem(LEGACY_KEY)||"{}"); } catch { say("Could not read this device's saved progress. Nothing was changed."); return; }
-    const {data,error}=await client.from("chapter_progress").select("chapter_id,completed").eq("user_id",activeUser.id);
-    if(error){say("Could not check cloud progress: "+error.message);return;}
-    const merged={};
-    for(const row of data||[]) if(row.completed) merged[String(row.chapter_id)]=true;
-    for(const [id,value] of Object.entries(legacy)) if(value) merged[String(id)]=true;
-    localStorage.setItem(cacheKey(activeUser.id),JSON.stringify(merged));
-    onProgress(merged,activeUser);
-    await save(merged);
-    say("Import finished. Your device's completed chapters have been merged into your account.");
+    say("Import started — checking this device's saved chapters…");
+    try {
+      if(!activeUser){say("Please sign in before importing.");return;}
+      let legacy={};
+      try { legacy=JSON.parse(localStorage.getItem(LEGACY_KEY)||"{}"); }
+      catch { say("Could not read this device's saved progress. Nothing was changed."); return; }
+      const localCount=Object.values(legacy).filter(Boolean).length;
+      say("Found "+localCount+" completed chapters on this device. Checking your cloud account…");
+      const {data,error}=await client.from("chapter_progress").select("chapter_id,completed").eq("user_id",activeUser.id);
+      if(error){say("Could not check cloud progress: "+error.message);return;}
+      const merged={};
+      for(const row of data||[]) if(row.completed) merged[String(row.chapter_id)]=true;
+      for(const [id,value] of Object.entries(legacy)) if(value) merged[String(id)]=true;
+      const mergedCount=Object.keys(merged).length;
+      localStorage.setItem(cacheKey(activeUser.id),JSON.stringify(merged));
+      onProgress(merged,activeUser);
+      await save(merged);
+      say("Import complete: "+mergedCount+" completed chapters are now on this account.");
+    } catch(error) {
+      say("Import could not finish: "+(error?.message||String(error)));
+    }
   }
   async function init(options={}) {
     onProgress=options.onProgress||(()=>{}); onStatus=options.onStatus||(()=>{});
